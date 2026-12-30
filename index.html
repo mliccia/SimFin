@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="SimFin — Dashboard interattiva per lavoratori italiani per confrontare fondi pensione complementari negoziali, aperti, PIP, personalizzati, modalità di uscita e TFR." />
+  <title>SimFin — Simulatore Fondi Pensione Complementari</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">SF</div>
+        <div>
+          <h1 class="brand-title">SimFin</h1>
+          <p class="brand-sub">Comparatore Previdenza Complementare Italia · Normativa fiscale 2026</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-ghost btn-sm btn-theme" id="themeToggleBtn" aria-label="Cambia tema chiaro/scuro" title="Cambia tema chiaro/scuro">
+          <span id="themeToggleIcon" aria-hidden="true">☾</span>
+          <span id="themeToggleLabel">Scuro</span>
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="exportJsonBtn" title="Salva la simulazione corrente in un file JSON">
+          Esporta JSON
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="importJsonBtn" title="Carica una simulazione salvata">
+          Importa JSON
+        </button>
+        <input type="file" id="importJsonInput" accept="application/json" hidden />
+        <button type="button" class="btn btn-ghost btn-sm" id="resetDefaultsBtn" title="Ripristina i parametri iniziali">
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <!-- COLONNA SINISTRA: Profilo Lavoratore & Fiscalità -->
+    <aside class="sidebar" aria-label="Profilo lavoratore e parametri fiscali">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Profilo Lavoratore</h2>
+          <span class="chip chip-neutral">IRPEF 2026</span>
+        </div>
+
+        <div class="control-stack">
+          <div class="range-field">
+            <div class="range-header">
+              <label for="ralInput">RAL annua lorda (€)</label>
+              <input type="number" id="ralInput" min="0" max="300000" step="500" value="35000" class="compact-num" />
+            </div>
+            <input type="range" id="ralRange" min="15000" max="120000" step="1000" value="35000" />
+          </div>
+
+          <div class="range-field">
+            <div class="range-header">
+              <label for="yearsInput">Orizzonte accumulo (anni)</label>
+              <input type="number" id="yearsInput" min="1" max="50" step="1" value="25" class="compact-num" />
+            </div>
+            <input type="range" id="yearsRange" min="2" max="45" step="1" value="25" />
+          </div>
+
+          <div class="range-field">
+            <div class="range-header">
+              <label for="inflationInput">Inflazione attesa (%/anno)</label>
+              <input type="number" id="inflationInput" min="0" max="10" step="0.1" value="2.0" class="compact-num" />
+            </div>
+            <input type="range" id="inflationRange" min="0" max="6" step="0.1" value="2.0" />
+          </div>
+
+          <div class="field-row-2">
+            <label class="field">
+              <span>Anzianità pregressa (anni)</span>
+              <input type="number" id="priorSeniorityInput" min="0" max="45" step="1" value="0" />
+            </label>
+            <label class="field">
+              <span>Crescita RAL (%/anno)</span>
+              <input type="number" id="salaryGrowthInput" min="-5" max="15" step="0.2" value="1.0" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Posizione iniziale già accumulata (€)</span>
+            <input type="number" id="initialCapitalInput" min="0" max="5000000" step="500" value="0" />
+          </label>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Fiscalità e Opzioni</h2>
+        </div>
+
+        <div class="control-stack">
+          <label class="field">
+            <span>Calcolo aliquota IRPEF</span>
+            <select id="irpefModeSelect">
+              <option value="auto">Automatica da RAL (23% / 33% / 43%)</option>
+              <option value="manual">Aliquota marginale manuale</option>
+            </select>
+          </label>
+
+          <label class="field" id="manualIrpefWrap" hidden>
+            <span>Aliquota marginale IRPEF (%)</span>
+            <input type="number" id="manualIrpefInput" min="0" max="60" step="1" value="33" />
+            <small class="field-help">Utile se hai altri redditi IRPEF oltre la RAL o vuoi includere addizionali regionali/comunali.</small>
+          </label>
+
+          <div class="field">
+            <label for="deductibilityCapInput">Plafond deducibilità IRPEF (€/anno)</label>
+            <input type="number" id="deductibilityCapInput" min="0" max="20000" step="50" value="5300" />
+            <div class="preset-chips">
+              <button type="button" class="chip-btn" data-cap-preset="5300">5.300 € (2026)</button>
+              <button type="button" class="chip-btn" data-cap-preset="5164.57">5.164,57 €</button>
+              <button type="button" class="chip-btn" data-cap-preset="7950">7.950 € (1ª occ.)</button>
+            </div>
+          </div>
+
+          <div class="toggle-list">
+            <label class="toggle-item">
+              <input type="checkbox" id="showRealToggle" />
+              <span>Mostra valori reali (potere d’acquisto oggi)</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="reinvestTaxToggle" />
+              <span>Reinvesti il risparmio fiscale IRPEF</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="showTfrToggle" checked />
+              <span>Confronta con TFR in Azienda</span>
+            </label>
+          </div>
+
+          <div class="fiscal-summary-box">
+            <div class="fs-row">
+              <span>IRPEF stimata</span>
+              <strong id="irpefSummaryBadge">—</strong>
+            </div>
+            <div class="fs-row">
+              <span>Tassa uscita fondo</span>
+              <strong id="exitTaxSummaryBadge">—</strong>
+            </div>
+            <div class="fs-row">
+              <span>Rivalutazione TFR</span>
+              <strong id="tfrRateSummaryBadge">—</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- COLONNA DESTRA: Fondi, KPI, Grafici, Modalità di Uscita, Tabelle -->
+    <div class="main-content">
+      <!-- Navigazione rapida tra macro-sezioni (sticky + scroll-spy) -->
+      <nav class="section-nav" aria-label="Navigazione rapida sezioni">
+        <a href="#sec-confronto" class="nav-pill is-active" data-nav-target="sec-confronto" style="--nav-accent:#0f62fe">
+          <span class="nav-num">01</span> Confronto Fondi
+        </a>
+        <a href="#sec-accumulo" class="nav-pill" data-nav-target="sec-accumulo" style="--nav-accent:#0284c7">
+          <span class="nav-num">02</span> Fase di Accumulo
+        </a>
+        <a href="#sec-uscita" class="nav-pill" data-nav-target="sec-uscita" style="--nav-accent:#0e9f6e">
+          <span class="nav-num">03</span> Modalità di Uscita
+        </a>
+        <a href="#sec-tabella" class="nav-pill" data-nav-target="sec-tabella" style="--nav-accent:#7c3aed">
+          <span class="nav-num">04</span> Dettaglio Annuale
+        </a>
+      </nav>
+
+      <!-- ================================================================
+           MACRO-SEZIONE 01: CONFRONTO FONDI & SINTESI
+           ================================================================ -->
+      <section class="macro-section" id="sec-confronto" style="--sec-accent:#0f62fe">
+        <header class="macro-header">
+          <span class="macro-badge">01</span>
+          <div class="macro-titles">
+            <h2 class="macro-title">Confronto Fondi &amp; Sintesi</h2>
+            <p class="macro-subtitle">Seleziona fino a 4 fondi di categoria o personalizzati e confronta i risultati chiave a scadenza.</p>
+          </div>
+        </header>
+
+        <div class="macro-body">
+          <!-- Scenari fondi a confronto -->
+          <div class="panel">
+            <div class="panel-head panel-head-wrap">
+              <div class="panel-title-group">
+                <h3>Fondi a Confronto</h3>
+                <span class="chip chip-primary" id="scenarioCountBadge">2 / 4</span>
+              </div>
+              <div class="action-group">
+                <button type="button" class="btn btn-primary" id="addFundBtn">
+                  + Fondo di categoria / Benchmark
+                </button>
+                <button type="button" class="btn btn-secondary" id="addCustomFundBtn">
+                  + Fondo personalizzato
+                </button>
+              </div>
+            </div>
+
+            <p class="panel-hint">
+              Premi <strong>Modifica</strong> su qualsiasi scheda per personalizzare costi una tantum, fissi ricorrenti, caricamenti, TER, rendimento atteso e contributi.
+            </p>
+
+            <div id="scenarioCardsContainer" class="scenario-list"></div>
+          </div>
+
+          <!-- KPI Sintetici -->
+          <div class="kpi-grid" id="kpiGrid" aria-label="Indicatori chiave di confronto"></div>
+
+          <!-- Tabella Comparativa -->
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Riepilogo Comparativo a Scadenza</h3>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Scenario</th>
+                    <th class="num">Montante Netto</th>
+                    <th class="num">Beneficio IRPEF</th>
+                    <th class="num">Valore Totale</th>
+                    <th class="num">Erosione Costi</th>
+                    <th class="num">ISC 10a / 35a</th>
+                    <th class="num">Tassa Uscita</th>
+                    <th class="num">Rendita St.</th>
+                  </tr>
+                </thead>
+                <tbody id="comparisonTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           MACRO-SEZIONE 02: FASE DI ACCUMULO
+           ================================================================ -->
+      <section class="macro-section" id="sec-accumulo" style="--sec-accent:#0284c7">
+        <header class="macro-header">
+          <span class="macro-badge">02</span>
+          <div class="macro-titles">
+            <h2 class="macro-title">Fase di Accumulo &amp; Costi</h2>
+            <p class="macro-subtitle">Andamento del capitale nel tempo, provenienza del patrimonio finale e incidenza dei costi (ISC COVIP).</p>
+          </div>
+        </header>
+
+        <div class="macro-body">
+          <!-- Grafico Evoluzione Temporale -->
+          <div class="panel">
+            <div class="panel-head panel-head-wrap">
+              <h3>Evoluzione nel Tempo</h3>
+              <div class="segmented" role="tablist" aria-label="Metrica grafico temporale">
+                <button type="button" class="seg-btn is-active" data-chart-metric="netPosition">Montante netto</button>
+                <button type="button" class="seg-btn" data-chart-metric="totalWealth">Totale + IRPEF</button>
+                <button type="button" class="seg-btn" data-chart-metric="costErosion">Erosione costi</button>
+              </div>
+            </div>
+            <p class="panel-hint" id="timelineMetricHint"></p>
+            <div class="chart-stage">
+              <div id="timelineChartHost" class="chart-host"></div>
+              <div id="timelineTooltip" class="chart-tooltip" hidden></div>
+            </div>
+          </div>
+
+          <!-- Scomposizione & ISC COVIP -->
+          <div class="charts-two-col">
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Scomposizione Patrimonio Finale</h3>
+              </div>
+              <p class="panel-hint">
+                Mostra da dove nasce il valore complessivo: esborso netto del lavoratore, risparmio IRPEF, contributo del datore di lavoro, TFR e rendimenti netti.
+              </p>
+              <div class="chart-stage">
+                <div id="breakdownChartHost" class="chart-host"></div>
+                <div id="breakdownTooltip" class="chart-tooltip" hidden></div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h3>ISC COVIP Simulato (2–35 anni)</h3>
+              </div>
+              <p class="panel-hint">
+                Indicatore Sintetico dei Costi calcolato secondo metodologia COVIP (aderente tipo: 2.500 €/anno, rendimento lordo 4%).
+              </p>
+              <div class="chart-stage">
+                <div id="iscChartHost" class="chart-host"></div>
+                <div id="iscTooltip" class="chart-tooltip" hidden></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           MACRO-SEZIONE 03: MODALITÀ DI USCITA (CAPITALE · RENDITA · RITA)
+           ================================================================ -->
+      <section class="macro-section" id="sec-uscita" style="--sec-accent:#0e9f6e">
+        <header class="macro-header macro-header-split">
+          <div class="macro-header-left">
+            <span class="macro-badge">03</span>
+            <div class="macro-titles">
+              <h2 class="macro-title">Modalità di Uscita (Capitale · Rendita · RITA)</h2>
+              <p class="macro-subtitle">Simula prelievo 100% capitale (e limite ordinario 60%/40% del 2026), rendita vitalizia o definita e anticipo RITA.</p>
+            </div>
+          </div>
+          <div class="action-group">
+            <label class="inline-label" for="exitScenarioSelect">Fondo in dettaglio:</label>
+            <select id="exitScenarioSelect" class="select-inline" aria-label="Seleziona fondo per simulazione uscita"></select>
+          </div>
+        </header>
+
+        <div class="macro-body">
+          <div class="panel">
+            <!-- Controlli parametri fase di uscita -->
+            <div class="exit-controls-box">
+              <div class="exit-controls-grid">
+                <label class="field">
+                  <span>Tipologia rendita</span>
+                  <select id="exitAnnuityTypeSelect">
+                    <option value="vitalizia">Vitalizia semplice</option>
+                    <option value="reversibile">Vitalizia reversibile (60%)</option>
+                    <option value="certa10">Certa 10 anni + vitalizia</option>
+                    <option value="definita">Durata definita (novità 2026)</option>
+                  </select>
+                </label>
+
+                <label class="field" id="exitAgeWrap">
+                  <span>Età uscita rendita (anni)</span>
+                  <input type="number" id="exitRetirementAgeInput" min="57" max="75" step="1" value="67" />
+                </label>
+
+                <label class="field" id="exitLifeHorizonWrap">
+                  <span>Orizzonte stima incasso (anni)</span>
+                  <input type="number" id="exitLifeHorizonInput" min="5" max="35" step="1" value="20" />
+                </label>
+
+                <label class="field" id="exitDefiniteYearsWrap" hidden>
+                  <span>Durata rendita definita (anni)</span>
+                  <input type="number" id="exitDefiniteYearsInput" min="5" max="30" step="1" value="15" />
+                </label>
+
+                <label class="field">
+                  <span>Durata RITA (1–10 anni)</span>
+                  <input type="number" id="exitRitaYearsInput" min="1" max="10" step="1" value="5" />
+                </label>
+
+                <label class="field">
+                  <span>Quota montante RITA (%)</span>
+                  <input type="number" id="exitRitaShareInput" min="10" max="100" step="5" value="100" />
+                </label>
+
+                <label class="field">
+                  <span>Periodicità rate RITA</span>
+                  <select id="exitRitaFreqSelect">
+                    <option value="monthly">Mensile</option>
+                    <option value="quarterly">Trimestrale</option>
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>Rend. prudente decumulo (%)</span>
+                  <input type="number" id="exitPrudentReturnInput" min="0" max="6" step="0.2" value="2.0" />
+                </label>
+              </div>
+            </div>
+
+            <!-- 3 Card Modalità di Uscita -->
+            <div id="exitCardsGrid" class="exit-cards-grid"></div>
+          </div>
+
+          <!-- Grafico comparativo flussi cumulati -->
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Incasso cumulato nel tempo: Capitale vs Rendita vs RITA</h3>
+            </div>
+            <div class="chart-stage">
+              <div id="exitCashflowChartHost" class="chart-host"></div>
+              <div id="exitCashflowTooltip" class="chart-tooltip" hidden></div>
+            </div>
+          </div>
+
+          <!-- Tabella comparativa multi-fondo per fase di uscita -->
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Confronto uscite su tutti i fondi selezionati</h3>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table data-table-compact">
+                <thead>
+                  <tr>
+                    <th>Fondo</th>
+                    <th class="num">Capitale 100%</th>
+                    <th class="num">Soglia 100%</th>
+                    <th class="num">60% Cap. + 40% Rend.</th>
+                    <th class="num">Rendita / mese</th>
+                    <th class="num">Pareggio</th>
+                    <th class="num">RITA / mese eq.</th>
+                    <th class="num">Totale RITA</th>
+                  </tr>
+                </thead>
+                <tbody id="exitComparisonTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           MACRO-SEZIONE 04: DETTAGLIO ANNO PER ANNO & EXPORT CSV
+           ================================================================ -->
+      <section class="macro-section" id="sec-tabella" style="--sec-accent:#7c3aed">
+        <header class="macro-header macro-header-split">
+          <div class="macro-header-left">
+            <span class="macro-badge">04</span>
+            <div class="macro-titles">
+              <h2 class="macro-title">Dettaglio Anno per Anno &amp; Export</h2>
+              <p class="macro-subtitle">Esplora lo sviluppo annuale di ciascun fondo o del TFR in azienda ed esporta i dati in formato CSV.</p>
+            </div>
+          </div>
+          <div class="action-group">
+            <select id="tableScenarioSelect" class="select-inline" aria-label="Seleziona scenario per tabella annuale"></select>
+            <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">Esporta CSV</button>
+          </div>
+        </header>
+
+        <div class="macro-body">
+          <div class="panel">
+            <div class="table-wrap table-tall">
+              <table class="data-table data-table-compact">
+                <thead id="annualTableHead"></thead>
+                <tbody id="annualTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="disclaimer">
+        <strong>Nota metodologica:</strong> i costi precaricati dei fondi di categoria e dei benchmark riflettono valori indicativi tratti dalle Schede Costi COVIP e possono variare in base al CCNL e agli aggiornamenti della Nota Informativa. I rendimenti attesi sono ipotesi di simulazione modificabili dall'utente e non costituiscono garanzia di rendimenti futuri. Strumento a scopo informativo e comparativo; non costituisce consulenza finanziaria personalizzata.
+      </footer>
+    </div>
+  </main>
+
+  <!-- MODALE: Aggiunta Fondo (Catalogo / Personalizzato) -->
+  <div class="modal-backdrop" id="fundModal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="modalTitle">Aggiungi Fondo al Confronto</h3>
+        <button type="button" class="btn-close" data-close-modal aria-label="Chiudi finestra">✕</button>
+      </div>
+
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="modal-tab is-active" data-modal-tab="preset">Fondi di Categoria &amp; Benchmark</button>
+        <button type="button" class="modal-tab" data-modal-tab="custom">Modalità Personalizzata</button>
+      </div>
+
+      <!-- TAB 1: Catalogo Preset -->
+      <div id="modalPresetPane" class="modal-body">
+        <div class="preset-layout">
+          <div class="preset-col-left">
+            <input type="search" id="presetSearchInput" class="search-input" placeholder="Cerca fondo o CCNL (es. Cometa, Commercio, Scuola, PIP)..." />
+            <div id="presetFundList" class="preset-fund-list"></div>
+          </div>
+          <div class="preset-col-right">
+            <div id="presetFundDetail"></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost" data-close-modal>Annulla</button>
+          <button type="button" class="btn btn-primary" id="confirmPresetAddBtn">Aggiungi al confronto</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: Fondo Personalizzato -->
+      <div id="modalCustomPane" class="modal-body" hidden>
+        <form id="customFundForm" class="custom-form">
+          <div class="editor-grid">
+            <label class="field">
+              <span>Nome del fondo / scenario</span>
+              <input type="text" name="name" placeholder="Es. Fondo Aziendale XYZ — Bilanciato" required maxlength="60" />
+            </label>
+          </div>
+
+          <div class="editor-section-title">Struttura Costi e Rendimento</div>
+          <div class="editor-grid editor-grid-3">
+            <label class="field">
+              <span>Costo fisso una tantum (€)</span>
+              <input type="number" name="entryFee" step="0.5" min="0" max="5000" value="10" />
+            </label>
+            <label class="field">
+              <span>Costo fisso ricorrente (€/anno)</span>
+              <input type="number" name="annualFixedFee" step="1" min="0" max="2000" value="25" />
+            </label>
+            <label class="field">
+              <span>Quota fissa (% RAL)</span>
+              <input type="number" name="annualFixedFeePctRal" step="0.01" min="0" max="5" value="0" />
+            </label>
+            <label class="field">
+              <span>Caricamento su versamenti (%)</span>
+              <input type="number" name="contributionLoadPct" step="0.1" min="0" max="15" value="0" />
+            </label>
+            <label class="field">
+              <span>Costo variabile annuo TER (%)</span>
+              <input type="number" name="terPct" step="0.01" min="0" max="6" value="0.65" />
+            </label>
+            <label class="field">
+              <span>Rendimento atteso lordo (%/anno)</span>
+              <input type="number" name="expectedReturnPct" step="0.1" min="-5" max="15" value="5.5" />
+            </label>
+            <label class="field">
+              <span>Quota Titoli di Stato (%)</span>
+              <input type="number" name="govBondSharePct" step="5" min="0" max="100" value="25" />
+            </label>
+          </div>
+
+          <div class="editor-section-title">Contribuzione e TFR</div>
+          <div class="editor-grid editor-grid-3">
+            <div class="field">
+              <span>Contributo lavoratore</span>
+              <div class="input-combo">
+                <input type="number" name="workerContribValue" step="0.1" min="0" max="100000" value="2.0" />
+                <select name="workerContribType">
+                  <option value="pct">% RAL</option>
+                  <option value="eur">€/anno</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <span>Contributo datore di lavoro</span>
+              <div class="input-combo">
+                <input type="number" name="employerContribValue" step="0.1" min="0" max="100000" value="0" />
+                <select name="employerContribType">
+                  <option value="pct">% RAL</option>
+                  <option value="eur">€/anno</option>
+                </select>
+              </div>
+            </div>
+            <label class="field field-checkbox-inline">
+              <input type="checkbox" name="transferTfr" checked />
+              <span>Conferisci TFR (6,91% RAL)</span>
+            </label>
+          </div>
+
+          <div class="modal-foot">
+            <button type="button" class="btn btn-ghost" data-close-modal>Annulla</button>
+            <button type="submit" class="btn btn-primary">Crea e aggiungi al confronto</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastEl" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
