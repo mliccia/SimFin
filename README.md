@@ -1,4 +1,4 @@
-# SIMFIN
+# SimFin
 # Regole del progetto
 - Rispondi in italiano, in modo diretto e tecnico.
 - Prima di creare, modificare o eliminare file, proponi un piano sintetico e attendi approvazione.
